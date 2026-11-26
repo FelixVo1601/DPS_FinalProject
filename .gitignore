@@ -221,3 +221,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project-specific
+# Dataset + embedding caches are large / regenerable — do not commit.
+data/
+!data/.gitkeep
+
+# Trained models ARE committed so teammates can run the app without retraining.
+# (selected_model.joblib is ~0.5 MB with Model A.)
+
+# Generated reports can be regenerated via train/evaluate/swap_test
+reports/*.png
+reports/*.csv
+reports/*.json
+!reports/.gitkeep
+!models/.gitkeep

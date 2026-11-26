@@ -1,0 +1,13 @@
+# Resume–Job Fit Classifier — dependencies
+# Install: pip install -r requirements.txt
+
+pandas>=2.0.0
+numpy>=1.24.0
+scikit-learn>=1.3.0
+matplotlib>=3.7.0
+sentence-transformers>=2.2.0
+datasets>=2.14.0
+PyMuPDF>=1.23.0
+streamlit>=1.28.0
+joblib>=1.3.0
+tqdm>=4.65.0
