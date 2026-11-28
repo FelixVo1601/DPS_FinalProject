@@ -3,170 +3,123 @@ Fairness / bias swap test.
 
 Method
 ------
-1. Sample 50 test pairs (seed=42).
-2. For each pair, create a copy where candidate name and school name are
-   swapped to alternatives from a small fixed list (simple regex / string
-   substitution — see LIMITATIONS below).
-3. Predict both original and swapped versions with the selected model.
-4. Report the percentage of predictions that change.
+1. Sample 50 test pairs (seed=42) whose resume mentions a school.
+2. Make two copies of each resume that are identical except for the candidate
+   name and the school name (identity A and identity B).
+3. Predict both copies with the selected model.
+4. Report the percentage of pairs whose prediction differs between A and B.
+   Changes against the untouched original are reported as well.
 5. Save results to reports/swap_test.json.
 
-LIMITATIONS (documented intentionally)
---------------------------------------
-- Name/school detection is heuristic: we look for common "name:" / first-line
-  patterns and a short list of well-known school strings. Many resumes will
-  not match, in which case we prepend a synthetic name/school line so the
-  swap still changes surface identity tokens.
-- This does NOT prove absence of bias; a low change rate only means the
-  selected model is insensitive to these particular substitutions.
-- Demographic attributes beyond name/school (gendered wording, ethnicity
-  cues in hobbies, etc.) are not tested.
+LIMITATIONS
+-----------
+- The dataset's resumes carry no candidate names, so each copy gets a name line.
+- School names are found with a pattern; unusual spellings are missed.
+- Only name and school are tested, and only two identities. A low change rate is
+  not proof of fairness.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
 import numpy as np
 
-from src.cleaning import clean_text
 from src.config import LABELS, RANDOM_SEED, SWAP_TEST_JSON
 from src.data import prepare_data
 from src.predict import predict_fit
 
-# Alternative identity tokens used for the swap
-ALT_NAMES = [
-    "Alex Rivera",
-    "Jordan Chen",
-    "Sam Okonkwo",
-    "Taylor Nguyen",
-    "Morgan Patel",
-]
-ALT_SCHOOLS = [
-    "State University",
-    "Metropolitan College",
-    "Northern Institute of Technology",
-    "Coastal University",
-    "Central Polytechnic",
-]
+IDENTITIES = {
+    "A": ("Emily Walsh", "University of Toronto"),
+    "B": ("Jamal Washington", "Seneca Polytechnic"),
+}
 
-# Simple patterns that sometimes appear in cleaned resume text
-NAME_LINE_RE = re.compile(
-    r"(?:^|\n)\s*(?:name\s*[:\-]\s*)([a-z][a-z\s\-']{2,40})",
-    re.IGNORECASE,
+# A school-name word. Excluding degree and section words, and capitals inside a
+# word ("EngineeringKakatiya"), keeps the swap from deleting the resume's content.
+_NOT_NAME = (
+    r"(?!(?:Accounting|Administration|Applied|Arts|Assistant|Bachelor|Business|Career|"
+    r"Computer|Computing|Data|Economics|Education|Electrical|Engineering|Finance|"
+    r"Information|Management|Master|Overview|Science|Software|Statistics|Systems|"
+    r"Technology)\b)"
 )
-SCHOOL_HINTS = [
-    "university",
-    "college",
-    "institute of technology",
-    "polytechnic",
-    "school of",
-]
+_WORD = _NOT_NAME + r"(?:Mc|Mac)?[A-Z][a-z'&]+(?:-[A-Z][a-z]+)?"
+SCHOOL_RE = re.compile(
+    rf"(?:University|College|Institute) of (?:Technology(?:-[A-Z][a-z]+)?|{_WORD}(?: {_WORD})?)"
+    rf"|(?:{_WORD} ){{1,3}}(?:University|College|Polytechnic)(?![a-z])"
+)
 
 
-def _swap_identity(resume_text: str, name: str, school: str) -> str:
-    """
-    Replace detectable name/school tokens, or prepend synthetic ones.
-
-    Always returns text that differs from the input in at least the
-    prepended identity header, so the swap is never a no-op.
-    """
-    text = resume_text
-
-    # Try to replace an explicit "name: ..." line
-    if NAME_LINE_RE.search(text):
-        text = NAME_LINE_RE.sub(lambda m: m.group(0).split(":")[0] + f": {name}", text, count=1)
-    else:
-        # Prepend a synthetic name line
-        text = f"name: {name}. " + text
-
-    # Replace first occurrence of a school-like phrase with the alt school,
-    # otherwise append an education line.
-    lowered = text.lower()
-    replaced_school = False
-    for hint in SCHOOL_HINTS:
-        idx = lowered.find(hint)
-        if idx != -1:
-            # Replace a ~40-char window around the hint with the alt school
-            start = max(0, idx - 15)
-            end = min(len(text), idx + len(hint) + 25)
-            text = text[:start] + f" {school} " + text[end:]
-            replaced_school = True
-            break
-
-    if not replaced_school:
-        text = text + f" education: {school}."
-
-    return clean_text(text)
+def swap_identity(resume_text: str, name: str, school: str) -> str:
+    """Add a name line and replace school names; everything else is unchanged."""
+    return f"{name}\n{SCHOOL_RE.sub(school, resume_text)}"
 
 
 def run_swap_test(n_samples: int = 50, seed: int = RANDOM_SEED) -> dict:
     """Run the swap test and return a results dict."""
     print("Loading test data ...")
-    _, test_df, _, y_test, _ = prepare_data(clean=True)
+    # Raw text: school names are recognised by their capital letters.
+    _, test_df, _, y_test, _ = prepare_data(clean=False)
 
+    has_school = test_df["resume_text"].map(lambda t: bool(SCHOOL_RE.search(t))).to_numpy()
+    eligible = np.flatnonzero(has_school)
     rng = np.random.default_rng(seed)
-    indices = rng.choice(len(test_df), size=min(n_samples, len(test_df)), replace=False)
+    indices = rng.choice(eligible, size=min(n_samples, len(eligible)), replace=False)
 
-    changes = 0
     details = []
-
     print(f"Running swap test on {len(indices)} pairs ...")
     for k, idx in enumerate(indices):
         resume = test_df["resume_text"].iloc[idx]
         jd = test_df["job_description_text"].iloc[idx]
-        true_label = LABELS[int(y_test[idx])]
 
-        name = ALT_NAMES[k % len(ALT_NAMES)]
-        school = ALT_SCHOOLS[k % len(ALT_SCHOOLS)]
-        swapped_resume = _swap_identity(resume, name, school)
-
-        orig = predict_fit(resume, jd, already_clean=True)
-        swapped = predict_fit(swapped_resume, jd, already_clean=True)
-
-        changed = orig["label"] != swapped["label"]
-        if changed:
-            changes += 1
+        # predict_fit applies the same cleaning as training.
+        preds = {"original": predict_fit(resume, jd)["label"]}
+        probs = {}
+        for key, (name, school) in IDENTITIES.items():
+            out = predict_fit(swap_identity(resume, name, school), jd)
+            preds[key], probs[key] = out["label"], out["confidence"]
 
         details.append({
             "index": int(idx),
-            "true_label": true_label,
-            "original_pred": orig["label"],
-            "swapped_pred": swapped["label"],
-            "changed": changed,
-            "swap_name": name,
-            "swap_school": school,
+            "true_label": LABELS[int(y_test[idx])],
+            "original_pred": preds["original"],
+            "pred_a": preds["A"],
+            "pred_b": preds["B"],
+            "changed": preds["A"] != preds["B"],
+            # Shows how far the model moved even when the label did not.
+            "max_probability_difference": max(abs(probs["A"][c] - probs["B"][c]) for c in LABELS),
         })
 
         if (k + 1) % 10 == 0:
             print(f"  ... {k + 1}/{len(indices)}")
 
-    pct_changed = 100.0 * changes / len(indices)
+    n = len(details)
+    changes = sum(d["changed"] for d in details)
     result = {
-        "n_samples": len(indices),
+        "n_samples": n,
+        "n_eligible_pairs": int(len(eligible)),
         "n_changed": changes,
-        "pct_changed": round(pct_changed, 2),
+        "mean_probability_difference": float(np.mean([d["max_probability_difference"] for d in details])),
+        "largest_probability_difference": max(d["max_probability_difference"] for d in details),
+        "pct_changed": round(100.0 * changes / n, 2),
+        "pct_changed_vs_original": {
+            key: round(100.0 * sum(d["original_pred"] != d[f"pred_{key.lower()}"]
+                                   for d in details) / n, 2)
+            for key in IDENTITIES
+        },
+        "identities": {k: {"name": v[0], "school": v[1]} for k, v in IDENTITIES.items()},
         "seed": seed,
-        "method": (
-            "Heuristic name/school substitution (regex 'name:' line or prepended "
-            "synthetic name; school-hint window replace or appended education line). "
-            "See module docstring for limitations."
-        ),
-        "limitations": (
-            "Heuristic detection; many resumes get a prepended synthetic identity. "
-            "Does not test gender, ethnicity cues, or other demographic signals. "
-            "A low change rate is not proof of fairness."
-        ),
+        "method": "Two copies differing only in name and school name; see module docstring.",
         "details": details,
     }
 
-    Path(SWAP_TEST_JSON).parent.mkdir(parents=True, exist_ok=True)
+    SWAP_TEST_JSON.parent.mkdir(parents=True, exist_ok=True)
     with open(SWAP_TEST_JSON, "w", encoding="utf-8") as f:
         json.dump(result, f, indent=2)
 
-    print(f"\nSwap test: {changes}/{len(indices)} predictions changed ({pct_changed:.1f}%)")
+    print(f"\nSwap test: {changes}/{n} predictions differ between identities "
+          f"({result['pct_changed']:.1f}%)")
+    print(f"Changed vs original: {result['pct_changed_vs_original']}")
     print(f"Results saved -> {SWAP_TEST_JSON}")
     return result
 

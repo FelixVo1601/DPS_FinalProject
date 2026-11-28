@@ -52,9 +52,8 @@ ID_TO_LABEL = {i: label for i, label in enumerate(LABELS)}
 # ---------------------------------------------------------------------------
 # Text / embedding settings
 # ---------------------------------------------------------------------------
-# all-MiniLM-L6-v2 truncates at 256 word pieces; we chunk by words instead.
-CHUNK_SIZE_WORDS = 200
-CHUNK_OVERLAP_WORDS = 30
+# all-MiniLM-L6-v2 truncates at 256 word pieces, so chunks are measured in word pieces.
+CHUNK_OVERLAP_TOKENS = 30
 EMBEDDING_MODEL_NAME = "all-MiniLM-L6-v2"
 EMBEDDING_BATCH_SIZE = 32
 

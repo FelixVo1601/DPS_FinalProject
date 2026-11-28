@@ -14,12 +14,13 @@ import joblib
 import numpy as np
 
 from src.cleaning import clean_text
-from src.config import EMBEDDING_MODEL_NAME, LABELS, SELECTED_MODEL_PATH
-from src.explain import matched_and_missing_terms
+from src.config import LABELS, SELECTED_MODEL_PATH
+from src.explain import explain_terms
 from src.features import (
     build_embedding_features,
-    build_tfidf_features,
     embed_texts,
+    load_embedding_model,
+    pairs_frame,
 )
 
 
@@ -36,20 +37,7 @@ def load_model_bundle() -> dict[str, Any]:
 @lru_cache(maxsize=1)
 def _get_embedding_model():
     """Lazy-load sentence-transformers model (only needed if Model B won)."""
-    from sentence_transformers import SentenceTransformer
-
-    return SentenceTransformer(EMBEDDING_MODEL_NAME)
-
-
-def _features_tfidf(resume: str, jd: str, bundle: dict) -> Any:
-    X, _ = build_tfidf_features(
-        [resume],
-        [jd],
-        bundle["vectorizer"],
-        scaler=bundle["scaler"],
-        fit_scaler=False,
-    )
-    return X
+    return load_embedding_model()
 
 
 def _features_embedding(resume: str, jd: str) -> np.ndarray:
@@ -92,7 +80,8 @@ def predict_fit(
 
     # Build features matching the selected model type
     if bundle["model_type"] == "tfidf":
-        X = _features_tfidf(resume_text, jd_text, bundle)
+        # The saved estimator is a pipeline that builds its own features.
+        X = pairs_frame([resume_text], [jd_text])
     elif bundle["model_type"] == "embedding":
         X = _features_embedding(resume_text, jd_text)
     else:
@@ -103,7 +92,7 @@ def predict_fit(
     proba = estimator.predict_proba(X)[0]
 
     confidence = {LABELS[i]: float(proba[i]) for i in range(len(LABELS))}
-    matched, missing = matched_and_missing_terms(
+    matched, missing = explain_terms(
         resume_text, jd_text, bundle["vectorizer"]
     )
 

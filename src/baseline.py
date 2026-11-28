@@ -8,7 +8,6 @@ maximizing macro F1) map the score to No Fit / Potential Fit / Good Fit.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 import joblib
@@ -17,16 +16,14 @@ from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 from sklearn.metrics import f1_score
 
 from src.config import BASELINE_PATH, LABELS, RANDOM_SEED
+from src.tokens import tokenize
 
-# Word token pattern (letters/digits only, after cleaning)
-TOKEN_RE = re.compile(r"[a-z0-9]+")
 STOPWORDS = frozenset(ENGLISH_STOP_WORDS)
 
 
 def _unique_content_terms(text: str) -> set[str]:
     """Return unique non-stopword tokens from cleaned lowercase text."""
-    tokens = TOKEN_RE.findall(text.lower())
-    return {t for t in tokens if t not in STOPWORDS and len(t) > 1}
+    return {t for t in tokenize(text) if t not in STOPWORDS}
 
 
 def overlap_score(resume_text: str, jd_text: str) -> float:

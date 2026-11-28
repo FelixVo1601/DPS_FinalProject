@@ -13,6 +13,20 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 from src.config import TOP_JD_TERMS
 
+# Words that appear in postings but name no requirement. They are hidden from the
+# lists shown to the student only: Model A's features are not affected.
+FILLER = frozenset("""
+    abilities ability able applicant applicants apply base benefits best bonus
+    candidate candidates career careers company compensation competitive day
+    description diverse eligible employee employees employer employment equal
+    excellent experience experienced field gender good great helpful holidays https
+    inclusive including job jobs join knowledge live ll location long looking need
+    needed opportunities opportunity paid pay plus position preferred previous
+    proficient protected qualifications range relevant required requirements
+    responsibilities responsibility role roles salary seeking sick skill skills
+    strong team term time today values way work working www year years
+""".split())
+
 
 def get_jd_top_terms(
     jd_text: str,
@@ -35,6 +49,29 @@ def get_jd_top_terms(
     return terms
 
 
+def _is_requirement(term: str) -> bool:
+    """False for filler, bare numbers, and word pairs containing either."""
+    return not any(word in FILLER or word.isdigit() for word in term.split())
+
+
+def explain_terms(
+    resume_text: str,
+    jd_text: str,
+    vectorizer: TfidfVectorizer,
+    top_k: int = TOP_JD_TERMS,
+) -> tuple[list[str], list[str]]:
+    """
+    The matched / missing lists shown to the student.
+
+    Same ranking and matching as matched_and_missing_terms, but filler is removed
+    before the top-k cut, so real terms move up into the freed places.
+    """
+    ranked = get_jd_top_terms(jd_text, vectorizer, top_k=len(vectorizer.vocabulary_))
+    terms = [t for t in ranked if _is_requirement(t)][:top_k]
+    present = set(vectorizer.build_analyzer()(resume_text))
+    return [t for t in terms if t in present], [t for t in terms if t not in present]
+
+
 def matched_and_missing_terms(
     resume_text: str,
     jd_text: str,
@@ -44,23 +81,19 @@ def matched_and_missing_terms(
     """
     Split the JD's top TF-IDF terms into matched vs missing relative to the resume.
 
-    A term is "matched" if it appears as a substring in the (cleaned) resume text.
-    This works for both unigrams and bigrams produced by the vectorizer.
+    A term is "matched" only if the resume contains it as a whole word (or whole
+    word pair). The resume goes through the vectorizer's own analyzer, so "ad"
+    does not match "adapt" and bigrams are built the same way on both sides.
 
     Returns
     -------
     matched, missing : list[str]
     """
     top_terms = get_jd_top_terms(jd_text, vectorizer, top_k=top_k)
-    resume_lower = resume_text.lower()
+    present = set(vectorizer.build_analyzer()(resume_text))
 
-    matched: list[str] = []
-    missing: list[str] = []
-    for term in top_terms:
-        if term in resume_lower:
-            matched.append(term)
-        else:
-            missing.append(term)
+    matched = [t for t in top_terms if t in present]
+    missing = [t for t in top_terms if t not in present]
     return matched, missing
 
 
@@ -89,7 +122,7 @@ if __name__ == "__main__":
         "SQL, cloud (AWS), and communication skills. PhD preferred."
     )
 
-    matched, missing = matched_and_missing_terms(sample_resume, sample_jd, vectorizer)
+    matched, missing = explain_terms(sample_resume, sample_jd, vectorizer)
     print("Matched terms:", matched)
     print("Missing terms:", missing)
     print("explain.py OK")

@@ -3,9 +3,12 @@ Train and select models for resume-job fit classification.
 
 Protocol (no test leakage)
 --------------------------
-1. Tune each model with 5-fold stratified CV on TRAIN only (macro F1).
+1. Tune each model with 5-fold stratified CV on TRAIN only (macro F1). Folds are
+   grouped by job description: no test posting appears in the training split, so
+   validation folds must hold unseen postings too. Model A refits its vectorizer
+   and scaler inside every fold.
 2. Select the best model by CV macro F1 (never by test score).
-3. Evaluate baseline + every model on TEST exactly once.
+3. Evaluate baseline + every model on TEST after the selection is made.
 4. Success: selected model's test macro F1 >= baseline test macro F1 + 0.05.
 5. Save selected model + all fitted preprocessing objects with joblib.
 """
@@ -18,7 +21,8 @@ import joblib
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
+from sklearn.pipeline import Pipeline
 from sklearn.utils import check_random_state
 
 from src.baseline import fit_baseline
@@ -41,8 +45,10 @@ from src.evaluate import (
     save_metrics_table,
 )
 from src.features import (
-    build_tfidf_features,
+    TfidfPairFeatures,
     fit_tfidf_vectorizer,
+    load_embedding_model,
+    pairs_frame,
     prepare_embedding_matrices,
 )
 
@@ -54,8 +60,11 @@ def _set_seeds(seed: int = RANDOM_SEED) -> None:
     check_random_state(seed)
 
 
-def _cv() -> StratifiedKFold:
-    return StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_SEED)
+def _cv(train_jds: list[str], y_train: np.ndarray) -> list:
+    """5 stratified folds in which a job description never spans two folds."""
+    splitter = StratifiedGroupKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_SEED)
+    groups = np.unique(np.asarray(train_jds, dtype=object), return_inverse=True)[1]
+    return list(splitter.split(np.zeros(len(y_train)), y_train, groups))
 
 
 # ---------------------------------------------------------------------------
@@ -65,43 +74,38 @@ def train_model_a(
     train_resumes: list[str],
     train_jds: list[str],
     y_train: np.ndarray,
-    test_resumes: list[str],
-    test_jds: list[str],
+    folds: list,
 ) -> dict:
     print("\n" + "=" * 60)
     print("MODEL A: Logistic Regression + TF-IDF")
     print("=" * 60)
 
-    vectorizer = fit_tfidf_vectorizer(train_resumes, train_jds)
-    X_train, scaler = build_tfidf_features(
-        train_resumes, train_jds, vectorizer, fit_scaler=True
-    )
-    X_test, _ = build_tfidf_features(
-        test_resumes, test_jds, vectorizer, scaler=scaler, fit_scaler=False
-    )
-    print(f"  Feature shapes: train={X_train.shape}, test={X_test.shape}")
-
-    param_grid = {
-        "C": [0.1, 1.0, 3.0],
-        "solver": ["saga"],
-        "max_iter": [2000],
-    }
-    base = LogisticRegression(
-        class_weight="balanced",
-        random_state=RANDOM_SEED,
-        n_jobs=-1,
+    pipeline = Pipeline(
+        [
+            ("features", TfidfPairFeatures()),
+            (
+                "clf",
+                LogisticRegression(
+                    class_weight="balanced",
+                    random_state=RANDOM_SEED,
+                    solver="saga",
+                    max_iter=2000,
+                ),
+            ),
+        ]
     )
     search = GridSearchCV(
-        base,
-        param_grid,
+        pipeline,
+        {"clf__C": [0.1, 1.0, 3.0]},
         scoring="f1_macro",
-        cv=_cv(),
+        cv=folds,
         n_jobs=-1,
         verbose=1,
         refit=True,
+        error_score="raise",
     )
     print("  Running GridSearchCV ...")
-    search.fit(X_train, y_train)
+    search.fit(pairs_frame(train_resumes, train_jds), y_train)
     print(f"  Best params: {search.best_params_}")
     print(f"  Best CV macro F1: {search.best_score_:.4f}")
 
@@ -111,9 +115,6 @@ def train_model_a(
         "estimator": search.best_estimator_,
         "cv_macro_f1": float(search.best_score_),
         "best_params": search.best_params_,
-        "vectorizer": vectorizer,
-        "scaler": scaler,
-        "X_test": X_test,
     }
 
 
@@ -123,7 +124,7 @@ def train_model_a(
 def train_model_b(
     X_train: np.ndarray,
     y_train: np.ndarray,
-    X_test: np.ndarray,
+    folds: list,
     variant: str,
 ) -> dict:
     """
@@ -138,21 +139,18 @@ def train_model_b(
     print("\n" + "=" * 60)
     print(title)
     print("=" * 60)
-    print(f"  Feature shapes: train={X_train.shape}, test={X_test.shape}")
+    print(f"  Feature shape: {X_train.shape}")
 
     if variant == "B1":
         base = LogisticRegression(
             class_weight="balanced",
             random_state=RANDOM_SEED,
             max_iter=2000,
-            n_jobs=-1,
         )
         param_grid = {"C": [0.1, 1.0, 3.0], "solver": ["lbfgs", "saga"]}
         name = "Model B1 (Emb + LR)"
     else:
-        # Keep the RF grid deliberately constrained. An unrestricted depth/leaf
-        # grid inflated CV macro F1 while generalizing poorly (train-only fix;
-        # no test-set peeking).
+        # The RF grid is deliberately constrained to shallow trees / large leaves.
         base = RandomForestClassifier(
             class_weight="balanced",
             random_state=RANDOM_SEED,
@@ -169,10 +167,11 @@ def train_model_b(
         base,
         param_grid,
         scoring="f1_macro",
-        cv=_cv(),
+        cv=folds,
         n_jobs=-1,
         verbose=1,
         refit=True,
+        error_score="raise",
     )
     print("  Running GridSearchCV ...")
     search.fit(X_train, y_train)
@@ -185,7 +184,6 @@ def train_model_b(
         "estimator": search.best_estimator_,
         "cv_macro_f1": float(search.best_score_),
         "best_params": search.best_params_,
-        "X_test": X_test,
     }
 
 
@@ -208,19 +206,20 @@ def main() -> None:
     print("=" * 60)
     baseline = fit_baseline(train_resumes, train_jds, y_train, save=True)
 
+    folds = _cv(train_jds, y_train)
+
     # ----- Model A -----
-    model_a = train_model_a(train_resumes, train_jds, y_train, test_resumes, test_jds)
+    model_a = train_model_a(train_resumes, train_jds, y_train, folds)
 
     # ----- Embedding features (shared by B1 and B2) -----
     print("\n" + "=" * 60)
     print("Preparing embedding features (cached if available) ...")
     print("=" * 60)
-    X_emb_train, X_emb_test = prepare_embedding_matrices(
-        train_resumes, train_jds, test_resumes, test_jds
-    )
+    embedder = load_embedding_model()
+    X_emb_train = prepare_embedding_matrices(train_resumes, train_jds, "train", embedder)
 
-    model_b1 = train_model_b(X_emb_train, y_train, X_emb_test, variant="B1")
-    model_b2 = train_model_b(X_emb_train, y_train, X_emb_test, variant="B2")
+    model_b1 = train_model_b(X_emb_train, y_train, folds, variant="B1")
+    model_b2 = train_model_b(X_emb_train, y_train, folds, variant="B2")
 
     ml_models = [model_a, model_b1, model_b2]
 
@@ -236,8 +235,12 @@ def main() -> None:
 
     # ----- Single TEST evaluation for baseline + all models -----
     print("\n" + "=" * 60)
-    print("TEST EVALUATION (once each)")
+    print("TEST EVALUATION")
     print("=" * 60)
+    X_test = {
+        "tfidf": pairs_frame(test_resumes, test_jds),
+        "embedding": prepare_embedding_matrices(test_resumes, test_jds, "test", embedder),
+    }
 
     metrics_by_model: dict[str, dict] = {}
     test_predictions: dict[str, np.ndarray] = {}
@@ -255,8 +258,8 @@ def main() -> None:
 
     # ML models
     for m in ml_models:
-        y_pred = m["estimator"].predict(m["X_test"])
-        y_proba = m["estimator"].predict_proba(m["X_test"])
+        y_pred = m["estimator"].predict(X_test[m["model_type"]])
+        y_proba = m["estimator"].predict_proba(X_test[m["model_type"]])
         m_metrics = compute_metrics(y_test, y_pred)
         metrics_by_model[m["name"]] = {**m_metrics, "cv_macro_f1": m["cv_macro_f1"]}
         test_predictions[m["name"]] = y_pred
@@ -306,9 +309,8 @@ def main() -> None:
         "cv_macro_f1": selected["cv_macro_f1"],
         "label_encoder": label_encoder,
         "labels": LABELS,
-        # TF-IDF artefacts (needed for Model A and for explain.py regardless)
-        "vectorizer": model_a["vectorizer"],
-        "scaler": model_a["scaler"],
+        # Used by explain.py whichever model is selected.
+        "vectorizer": fit_tfidf_vectorizer(train_resumes, train_jds, verbose=True),
         "passed": passed,
         "baseline_test_macro_f1": baseline_test_f1,
         "selected_test_macro_f1": selected_test_f1,
