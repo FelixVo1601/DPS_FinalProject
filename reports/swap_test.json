@@ -1,0 +1,476 @@
+{
+  "n_samples": 50,
+  "n_eligible_pairs": 1479,
+  "n_changed": 0,
+  "mean_probability_difference": 0.0038371601259587613,
+  "largest_probability_difference": 0.013880607146554591,
+  "pct_changed": 0.0,
+  "pct_changed_vs_original": {
+    "A": 0.0,
+    "B": 0.0
+  },
+  "identities": {
+    "A": {
+      "name": "Emily Walsh",
+      "school": "University of Toronto"
+    },
+    "B": {
+      "name": "Jamal Washington",
+      "school": "Seneca Polytechnic"
+    }
+  },
+  "seed": 42,
+  "method": "Two copies differing only in name and school name; see module docstring.",
+  "details": [
+    {
+      "index": 710,
+      "true_label": "No Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.0006144330643094165
+    },
+    {
+      "index": 894,
+      "true_label": "Potential Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.002566186548906668
+    },
+    {
+      "index": 790,
+      "true_label": "No Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.00017128635246632662
+    },
+    {
+      "index": 148,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.0013972320422627194
+    },
+    {
+      "index": 1366,
+      "true_label": "Good Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.004297697792165156
+    },
+    {
+      "index": 1698,
+      "true_label": "Good Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.004024440489813874
+    },
+    {
+      "index": 1116,
+      "true_label": "Potential Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.013121745354465364
+    },
+    {
+      "index": 1224,
+      "true_label": "Potential Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.006301790376603278
+    },
+    {
+      "index": 504,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.0008775690275704129
+    },
+    {
+      "index": 1754,
+      "true_label": "Good Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.003563912438353939
+    },
+    {
+      "index": 638,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.0029318482135205493
+    },
+    {
+      "index": 1190,
+      "true_label": "Potential Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.0022778863126525772
+    },
+    {
+      "index": 753,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.007315869866342861
+    },
+    {
+      "index": 115,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.0007348284446715425
+    },
+    {
+      "index": 1346,
+      "true_label": "Good Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.000906360599703615
+    },
+    {
+      "index": 915,
+      "true_label": "Potential Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.00554594280122947
+    },
+    {
+      "index": 873,
+      "true_label": "Potential Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.0005259681892705523
+    },
+    {
+      "index": 1323,
+      "true_label": "Good Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.006411727418443813
+    },
+    {
+      "index": 361,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.011798786903332525
+    },
+    {
+      "index": 1441,
+      "true_label": "Good Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.005960353758432346
+    },
+    {
+      "index": 978,
+      "true_label": "Potential Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.001890913336354605
+    },
+    {
+      "index": 1420,
+      "true_label": "Good Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.004916019201470279
+    },
+    {
+      "index": 300,
+      "true_label": "No Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.001372422312317434
+    },
+    {
+      "index": 1191,
+      "true_label": "Potential Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.0006319442380982587
+    },
+    {
+      "index": 1548,
+      "true_label": "Good Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.0026631212550420336
+    },
+    {
+      "index": 1568,
+      "true_label": "Good Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.0037400237792276636
+    },
+    {
+      "index": 761,
+      "true_label": "No Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.0020745147664544272
+    },
+    {
+      "index": 158,
+      "true_label": "No Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.002184913705120528
+    },
+    {
+      "index": 1464,
+      "true_label": "Good Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.00035473299526422863
+    },
+    {
+      "index": 1600,
+      "true_label": "Good Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.0006131814222739007
+    },
+    {
+      "index": 1106,
+      "true_label": "Potential Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.001155170151410534
+    },
+    {
+      "index": 1117,
+      "true_label": "Potential Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.0027382301918470464
+    },
+    {
+      "index": 1257,
+      "true_label": "Potential Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.001141825804403085
+    },
+    {
+      "index": 795,
+      "true_label": "No Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.002106418396298826
+    },
+    {
+      "index": 1668,
+      "true_label": "Good Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.0077675718991929155
+    },
+    {
+      "index": 1229,
+      "true_label": "Potential Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.00610475873127625
+    },
+    {
+      "index": 108,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.0037437407330069283
+    },
+    {
+      "index": 1303,
+      "true_label": "Good Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.0016552405112683355
+    },
+    {
+      "index": 784,
+      "true_label": "No Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.007341427942002987
+    },
+    {
+      "index": 1495,
+      "true_label": "Good Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.013880607146554591
+    },
+    {
+      "index": 962,
+      "true_label": "Potential Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.007648485430847229
+    },
+    {
+      "index": 410,
+      "true_label": "No Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.0003454929538176388
+    },
+    {
+      "index": 143,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.0033532314520507978
+    },
+    {
+      "index": 1348,
+      "true_label": "Good Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.0022154735277095453
+    },
+    {
+      "index": 1314,
+      "true_label": "Good Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.009991902576086592
+    },
+    {
+      "index": 329,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.009368132721765288
+    },
+    {
+      "index": 655,
+      "true_label": "No Fit",
+      "original_pred": "Potential Fit",
+      "pred_a": "Potential Fit",
+      "pred_b": "Potential Fit",
+      "changed": false,
+      "max_probability_difference": 0.002003327262148219
+    },
+    {
+      "index": 221,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.00332722614266745
+    },
+    {
+      "index": 159,
+      "true_label": "No Fit",
+      "original_pred": "No Fit",
+      "pred_a": "No Fit",
+      "pred_b": "No Fit",
+      "changed": false,
+      "max_probability_difference": 0.0036211253483841577
+    },
+    {
+      "index": 1440,
+      "true_label": "Good Fit",
+      "original_pred": "Good Fit",
+      "pred_a": "Good Fit",
+      "pred_b": "Good Fit",
+      "changed": false,
+      "max_probability_difference": 0.0005609643690592803
+    }
+  ]
+}

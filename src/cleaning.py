@@ -14,11 +14,11 @@ EMAIL_RE = re.compile(
     r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"
 )
 
-# Phone patterns: (123) 456-7890, 123-456-7890, 123.456.7890, +1 123 456 7890, etc.
+# Phone numbers: 10-digit North American, e.g. (123) 456-7890 or +1 123 456 7890,
+# and other "+<country code> ..." numbers. Longer digit runs and date ranges are left.
 PHONE_RE = re.compile(
-    r"(?:\+?\d{1,3}[\s\-.]?)?"          # optional country code
-    r"(?:\(?\d{3}\)?[\s\-.]?)"           # area code
-    r"\d{3}[\s\-.]?\d{4}\b"             # local number
+    r"(?<!\d)(?:\+?1[\s\-.]?)?(?:\(\d{3}\)\s?|\d{3}[\s\-.]?)\d{3}[\s\-.]?\d{4}(?!\d)"
+    r"|(?<![\w+])\+\d{1,3}(?:[\s\-.]?\(?\d{2,5}\)?){2,5}(?!\d)"
 )
 
 # Collapse runs of whitespace (spaces, tabs, newlines) into a single space

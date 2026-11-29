@@ -1,0 +1,13 @@
+[browser]
+# Resumes are sensitive: no usage statistics, local connections only.
+gatherUsageStats = false
+
+[server]
+address = "localhost"
+maxUploadSize = 10
+# The file watcher walks every transformers submodule and floods the log.
+fileWatcherType = "none"
+
+[client]
+# Hides the "Deploy" button.
+toolbarMode = "minimal"

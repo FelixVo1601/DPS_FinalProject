@@ -230,9 +230,8 @@ data/
 # Trained models ARE committed so teammates can run the app without retraining.
 # (selected_model.joblib is ~0.5 MB with Model A.)
 
-# Generated reports can be regenerated via train/evaluate/swap_test
-reports/*.png
-reports/*.csv
-reports/*.json
+# Metrics, confusion matrices and the swap test are committed as project artefacts.
+# misclassified.csv quotes dataset text, which has no stated licence: keep it local.
+reports/misclassified.csv
 !reports/.gitkeep
 !models/.gitkeep

@@ -1,0 +1,30 @@
+{
+  "Baseline": {
+    "accuracy": 0.3985218874360432,
+    "macro_precision": 0.32668046629423747,
+    "macro_recall": 0.3255384217917275,
+    "macro_f1": 0.31533005587855817,
+    "cv_macro_f1": null
+  },
+  "Model A (TF-IDF + LR)": {
+    "accuracy": 0.4923251847640705,
+    "macro_precision": 0.47947027108916745,
+    "macro_recall": 0.47491771476755146,
+    "macro_f1": 0.4685435594381911,
+    "cv_macro_f1": 0.47080400890503676
+  },
+  "Model B1 (Emb + LR)": {
+    "accuracy": 0.4297896532120523,
+    "macro_precision": 0.41192424299146135,
+    "macro_recall": 0.4093976742866186,
+    "macro_f1": 0.40602044652276326,
+    "cv_macro_f1": 0.451396220396878
+  },
+  "Model B2 (Emb + RF)": {
+    "accuracy": 0.4565093803297328,
+    "macro_precision": 0.4000546077894977,
+    "macro_recall": 0.39593073529879597,
+    "macro_f1": 0.39454514892147774,
+    "cv_macro_f1": 0.4273837083874856
+  }
+}
