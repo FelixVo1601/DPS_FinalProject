@@ -1,20 +1,24 @@
 """Run with: python -m pytest"""
 
+import numpy as np
 import pytest
 
+from src.baseline import majority_class, threshold_candidates
 from src.cleaning import clean_text
 from src.config import LABELS, SELECTED_MODEL_PATH
+from src.evaluate import write_error_analysis
 from src.explain import FILLER, explain_terms, matched_and_missing_terms
 from src.features import (
     TfidfPairFeatures,
+    build_embedding_features,
     chunk_text,
     fit_tfidf_vectorizer,
     load_embedding_model,
     pairs_frame,
 )
-from src.swap_test import SCHOOL_RE
+from src.swap_test import SCHOOL_RE, identity_vocabulary_coverage
 from src.tokens import tokenize
-from src.train import _cv
+from src.train import _cv, params_on_grid_edge
 
 RESUME = ("software developer with python, c++ and sql. adapted legacy services, "
           "defined rest apis and used git and docker.")
@@ -88,6 +92,67 @@ def test_chunks_fit_the_embedding_model():
 ])
 def test_school_swap_leaves_other_content_alone(before, after):
     assert SCHOOL_RE.sub("X", before) == after
+
+
+def test_baseline_candidates_lie_where_the_scores_are():
+    scores = np.random.default_rng(0).uniform(0.10, 0.30, 500)
+    candidates = threshold_candidates(scores)
+    assert scores.min() <= candidates.min() and candidates.max() <= scores.max()
+    assert np.all(np.diff(candidates) > 0)
+    assert len(candidates) > 30  # the old even grid had 5 points in [0.10, 0.30]
+
+
+def test_majority_class_is_most_frequent_label():
+    assert majority_class(np.array([0, 0, 0, 1, 2, 2])) == 0
+
+
+def test_embedding_features_compare_the_two_texts():
+    r = np.array([[1.0, 0.0], [0.0, 2.0]])
+    j = np.array([[1.0, 0.0], [2.0, 0.0]])
+    X = build_embedding_features(r, j)
+    assert X.shape == (2, 4 * 2 + 1)  # resume, jd, |diff|, product, cosine
+    assert X[:, -1] == pytest.approx([1.0, 0.0])  # identical, then orthogonal
+    assert X[0, 4:6] == pytest.approx([0.0, 0.0])  # no difference for identical texts
+
+
+def test_benefits_wording_is_hidden_but_skill_phrases_are_kept():
+    jd = ("computer vision engineer: pytorch, medical imaging, race conditions. dental, "
+          "401k, pto, tuition reimbursement. eeo employer: religion, veteran status.")
+    vectorizer = fit_tfidf_vectorizer([jd, RESUME], [jd, RESUME])
+    # Many terms tie on weight here, so look at all of them, not the top 20.
+    matched, missing = explain_terms(RESUME, jd, vectorizer, top_k=500)
+    shown = matched + missing
+    assert {"computer vision", "medical imaging", "race conditions", "pytorch"} <= set(shown)
+    assert not {"dental", "401k", "pto", "tuition", "eeo", "religion", "veteran"} & set(shown)
+
+
+def test_grid_edge_is_reported():
+    grid = {"C": [0.01, 0.1, 1.0], "solver": ["lbfgs", "saga"]}
+    assert params_on_grid_edge({"C": 0.01, "solver": "lbfgs"}, grid) == ["C=0.01"]
+    assert params_on_grid_edge({"C": 0.1, "solver": "saga"}, grid) == []
+
+
+def test_swap_vocabulary_coverage_counts_only_known_words():
+    vectorizer = fit_tfidf_vectorizer(["university toronto python"] * 2, ["python"] * 2)
+    coverage = identity_vocabulary_coverage(vectorizer)
+    assert set(coverage["in_vocabulary"]) == {"university", "toronto"}
+    assert 0 < coverage["share_in_vocabulary"] < 1
+
+
+def test_error_analysis_is_written_from_predictions(tmp_path):
+    rng = np.random.default_rng(1)
+    n = 60
+    y_true = np.arange(n) % 3
+    y_pred = np.where(rng.random(n) < 0.6, y_true, (y_true + 1) % 3)
+    proba = np.full((n, 3), 0.2)
+    proba[np.arange(n), y_pred] = 0.6
+    resumes = [f"python developer {i}" for i in range(n)]
+    jds = [f"posting {i % 6} python sql" for i in range(n)]
+    path = tmp_path / "errors.md"
+    md = write_error_analysis(resumes, jds, y_true, y_pred, proba, "Test model", save_path=path)
+    assert path.read_text(encoding="utf-8") == md
+    assert f"It gets {int((y_true != y_pred).sum())} pairs wrong" in md
+    assert "over 6 job descriptions" in md
 
 
 @pytest.mark.skipif(not SELECTED_MODEL_PATH.exists(), reason="run python -m src.train first")

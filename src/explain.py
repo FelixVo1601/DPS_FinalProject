@@ -25,7 +25,17 @@ FILLER = frozenset("""
     proficient protected qualifications range relevant required requirements
     responsibilities responsibility role roles salary seeking sick skill skills
     strong team term time today values way work working www year years
+""".split()) | frozenset("""
+    401k accommodation accommodations affirmative citizenship dental disabilities
+    disability eeo genetic hiring hourly inc llc marital orientation parental perks
+    pto religion reimbursement retirement sexual tuition vacation veteran
+    veterans wellness
 """.split())
+# The second group is pay, benefits and equal-opportunity wording, which the error
+# analysis found crowding out real requirements. Words that also name skills or
+# fields ("vision" as in computer vision, "race" as in race condition, "medical",
+# "insurance", "action") are deliberately left out, because a pair containing a
+# filler word is hidden too.
 
 
 def get_jd_top_terms(

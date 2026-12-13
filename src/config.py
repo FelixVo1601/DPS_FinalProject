@@ -5,6 +5,7 @@ All random seeds are fixed at 42 for reproducibility.
 Paths are relative to the project root (parent of src/).
 """
 
+import os
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -34,6 +35,12 @@ TRAIN_ARTEFACTS_PATH = MODELS_DIR / "train_artefacts.joblib"
 # Reports
 METRICS_CSV = REPORTS_DIR / "metrics.csv"
 METRICS_JSON = REPORTS_DIR / "metrics.json"
+PER_CLASS_CSV = REPORTS_DIR / "per_class_metrics.csv"
+ERROR_ANALYSIS_MD = REPORTS_DIR / "error_analysis.md"
+FIGURES_DIR = REPORTS_DIR / "figures"
+EDA_SUMMARY_MD = REPORTS_DIR / "eda_summary.md"
+# Every trained model (not only the selected one), for the swap test.
+ALL_MODELS_PATH = MODELS_DIR / "all_models.joblib"
 ERRORS_CSV = REPORTS_DIR / "misclassified.csv"
 SWAP_TEST_JSON = REPORTS_DIR / "swap_test.json"
 
@@ -66,6 +73,10 @@ TOP_JD_TERMS = 20  # for pair features and explanation
 # Cross-validation
 # ---------------------------------------------------------------------------
 CV_FOLDS = 5
+# Parallel grid-search workers. Each worker holds its own copy of the training
+# features, so "all cores" ran out of memory on a 16-core / 16 GB laptop.
+# Override with the RJF_N_JOBS environment variable.
+N_JOBS = int(os.environ.get("RJF_N_JOBS", min(6, os.cpu_count() or 1)))
 SUCCESS_MARGIN = 0.05  # selected model must beat baseline by this much macro F1
 
 # Ensure output directories exist

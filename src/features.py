@@ -8,7 +8,7 @@ Model A (TF-IDF):
   vectorizer and scaler inside every training fold.
 
 Model B (embeddings):
-  [resume embedding, JD embedding, cosine similarity]
+  [resume embedding, JD embedding, |difference|, element-wise product, cosine]
   Long texts are split into chunks that fit the model's token limit (with a small
   overlap), embedded, then averaged. Embeddings are cached under data/.
 """
@@ -210,13 +210,21 @@ def build_embedding_features(
     jd_embs: np.ndarray,
 ) -> np.ndarray:
     """
-    Stack [resume_emb | jd_emb | cosine_similarity] into a dense feature matrix.
+    Stack [resume | jd | |resume - jd| | resume * jd | cosine] into a dense matrix.
+
+    The difference and product terms are the usual way to let a classifier
+    compare two texts dimension by dimension; with only the two embeddings side
+    by side, a linear model cannot express "how close are they" except through
+    the single cosine value. The comparison terms use unit-length vectors so
+    that long and short texts are on the same scale.
     """
     r_norm = resume_embs / (np.linalg.norm(resume_embs, axis=1, keepdims=True) + 1e-9)
     j_norm = jd_embs / (np.linalg.norm(jd_embs, axis=1, keepdims=True) + 1e-9)
-    cos = np.sum(r_norm * j_norm, axis=1, keepdims=True).astype(np.float32)
+    cos = np.sum(r_norm * j_norm, axis=1, keepdims=True)
 
-    return np.hstack([resume_embs, jd_embs, cos]).astype(np.float32)
+    return np.hstack(
+        [resume_embs, jd_embs, np.abs(r_norm - j_norm), r_norm * j_norm, cos]
+    ).astype(np.float32)
 
 
 def _cache_key(resumes: list[str], jds: list[str]) -> str:

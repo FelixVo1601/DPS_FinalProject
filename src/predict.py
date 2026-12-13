@@ -47,6 +47,16 @@ def _features_embedding(resume: str, jd: str) -> np.ndarray:
     return build_embedding_features(r_emb, j_emb)
 
 
+def model_inputs(model_type: str, resume_text: str, jd_text: str):
+    """The input a saved estimator of `model_type` expects, for CLEANED text."""
+    if model_type == "tfidf":
+        # The saved estimator is a pipeline that builds its own features.
+        return pairs_frame([resume_text], [jd_text])
+    if model_type == "embedding":
+        return _features_embedding(resume_text, jd_text)
+    raise ValueError(f"Unknown model_type: {model_type}")
+
+
 def predict_fit(
     resume_text: str,
     jd_text: str,
@@ -78,23 +88,13 @@ def predict_fit(
         resume_text = clean_text(resume_text)
         jd_text = clean_text(jd_text)
 
-    # Build features matching the selected model type
-    if bundle["model_type"] == "tfidf":
-        # The saved estimator is a pipeline that builds its own features.
-        X = pairs_frame([resume_text], [jd_text])
-    elif bundle["model_type"] == "embedding":
-        X = _features_embedding(resume_text, jd_text)
-    else:
-        raise ValueError(f"Unknown model_type: {bundle['model_type']}")
-
+    X = model_inputs(bundle["model_type"], resume_text, jd_text)
     estimator = bundle["estimator"]
     pred_id = int(estimator.predict(X)[0])
     proba = estimator.predict_proba(X)[0]
 
     confidence = {LABELS[i]: float(proba[i]) for i in range(len(LABELS))}
-    matched, missing = explain_terms(
-        resume_text, jd_text, bundle["vectorizer"]
-    )
+    matched, missing = explain_terms(resume_text, jd_text, bundle["vectorizer"])
 
     return {
         "label": LABELS[pred_id],

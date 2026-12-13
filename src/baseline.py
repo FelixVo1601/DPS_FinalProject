@@ -2,8 +2,12 @@
 Keyword-overlap baseline (no machine learning).
 
 Score = share of the job description's unique non-stopword terms that also
-appear in the resume. Two thresholds (chosen on TRAIN only via grid search
-maximizing macro F1) map the score to No Fit / Potential Fit / Good Fit.
+appear in the resume. Two thresholds (chosen on TRAIN only via grid search over
+quantiles of the training scores, maximizing macro F1) map the score to
+No Fit / Potential Fit / Good Fit.
+
+A majority-class reference ("always No Fit") is also provided, so the report
+can show how much accuracy alone is worth on this imbalanced dataset.
 """
 
 from __future__ import annotations
@@ -96,11 +100,24 @@ class BaselineClassifier:
         return np.asarray(probs)
 
 
+def threshold_candidates(scores: np.ndarray, n_grid: int = 41) -> np.ndarray:
+    """
+    Candidate thresholds at evenly spaced quantiles of the training scores.
+
+    Overlap scores sit in a narrow band (mean about 0.18), so an even grid over
+    [0, 1] would put most candidates where no score lies. Quantiles put every
+    candidate where the data actually is.
+    """
+    qs = np.quantile(scores, np.linspace(0.0, 1.0, n_grid))
+    # Keep thresholds strictly inside (0, 1] so the classifier's check passes.
+    return np.unique(np.clip(qs, 1e-6, 1.0))
+
+
 def tune_thresholds(
     resumes: list[str] | np.ndarray,
     jds: list[str] | np.ndarray,
     y_true: np.ndarray,
-    n_grid: int = 21,
+    n_grid: int = 41,
 ) -> BaselineClassifier:
     """
     Grid-search two thresholds on TRAINING data only, maximizing macro F1.
@@ -109,17 +126,17 @@ def tune_thresholds(
     ----------
     resumes, jds : training texts (already cleaned)
     y_true       : integer labels
-    n_grid       : number of candidate values in [0, 1]
+    n_grid       : number of quantiles of the training scores to try
     """
     print("Computing overlap scores on training data ...")
     scores = np.array([overlap_score(r, j) for r, j in zip(resumes, jds)])
     print(f"  Score stats - min={scores.min():.3f}, mean={scores.mean():.3f}, max={scores.max():.3f}")
 
-    candidates = np.linspace(0.05, 0.95, n_grid)
+    candidates = threshold_candidates(scores, n_grid)
     best_f1 = -1.0
-    best_pair = (0.3, 0.6)
+    best_pair = (float(candidates[0]), float(candidates[-1]))
 
-    print(f"Grid-searching thresholds ({n_grid}x{n_grid} candidates, TRAIN only) ...")
+    print(f"Grid-searching thresholds ({len(candidates)} quantile candidates, TRAIN only) ...")
     for i, t_low in enumerate(candidates):
         for t_high in candidates[i + 1 :]:
             pred = np.where(scores < t_low, 0, np.where(scores < t_high, 1, 2))
@@ -146,6 +163,11 @@ def fit_baseline(
         joblib.dump(clf, BASELINE_PATH)
         print(f"  Saved baseline -> {BASELINE_PATH}")
     return clf
+
+
+def majority_class(y_train: np.ndarray) -> int:
+    """The most frequent training label (No Fit on this dataset)."""
+    return int(np.bincount(np.asarray(y_train, dtype=int)).argmax())
 
 
 def load_baseline() -> BaselineClassifier:
