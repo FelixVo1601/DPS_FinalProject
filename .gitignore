@@ -235,3 +235,8 @@ data/
 reports/misclassified.csv
 !reports/.gitkeep
 !models/.gitkeep
+
+# Personal files kept next to the project (resumes for demo/testing). Never commit.
+/*.pdf
+/*.docx
+private/

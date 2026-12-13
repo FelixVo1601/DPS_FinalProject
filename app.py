@@ -22,6 +22,30 @@ st.set_page_config(
     layout="centered",
 )
 
+# Streamlit draws its icons (upload, expander arrows, sidebar toggle) with an
+# icon font. If a browser fails to load that font (stale cache, blocked
+# request), the icon names such as "keyboard_double_arrow_right" are shown as
+# plain text and spill over the labels next to them. Keep every icon inside
+# its own square so a missing font can never overlap other text. When the
+# font loads normally the icons look exactly the same.
+st.markdown(
+    """
+    <style>
+    [data-testid="stIconMaterial"] {
+        display: inline-block;
+        width: 1em;
+        min-width: 1em;
+        max-width: 1em;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: clip;
+        flex-shrink: 0;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 # Label colours for the result badge
 LABEL_COLORS = {
     "No Fit": "#c0392b",
@@ -218,6 +242,14 @@ if run:
                 )
             else:
                 st.write("_All top JD terms appear in the resume._")
+
+        st.caption(
+            "The term lists summarise the job description's most distinctive terms "
+            "and whether your resume contains them, as exact words. They are a guide "
+            "to what to review, not the model's reasons for the label above: the model "
+            "weighs the whole text. Recruiting, pay, benefits and equal-opportunity "
+            "wording is left out."
+        )
 
         st.info(
             "Caution: This is a readiness signal for students, not a hiring "

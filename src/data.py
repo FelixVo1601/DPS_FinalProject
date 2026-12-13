@@ -7,6 +7,10 @@ Labels are encoded with a fixed LabelEncoder (No Fit=0, Potential Fit=1, Good Fi
 
 from __future__ import annotations
 
+import os
+import sys
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 from datasets import load_dataset
@@ -22,6 +26,26 @@ from src.config import (
 )
 
 
+def dataset_cache_dir() -> Path | None:
+    """
+    Where `datasets` keeps its copy of the data.
+
+    RJF_DATASET_CACHE overrides the default data/hf_cache. On Windows, `datasets`
+    builds a lock-file name that contains the whole cache path, so a project
+    stored in a deep folder exceeds the 260-character path limit
+    ("[WinError 206] The filename or extension is too long"). In that case None
+    is returned and Hugging Face's own cache folder (in the user's home) is used.
+    """
+    override = os.environ.get("RJF_DATASET_CACHE")
+    if override:
+        return Path(override)
+    # Lock path is roughly: <cache dir>\<cache dir with separators replaced>_<name>.lock
+    estimated_lock_path = 2 * len(str(DATASET_CACHE_DIR)) + 120
+    if sys.platform == "win32" and estimated_lock_path > 250:
+        return None
+    return DATASET_CACHE_DIR
+
+
 def load_raw_splits() -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     Download (or load from local cache) the train and test splits.
@@ -31,10 +55,13 @@ def load_raw_splits() -> tuple[pd.DataFrame, pd.DataFrame]:
     train_df, test_df : pd.DataFrame
         Columns: resume_text, job_description_text, label
     """
-    DATASET_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_dir = dataset_cache_dir()
+    if cache_dir is not None:
+        cache_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"Loading dataset '{HF_DATASET_NAME}' (cache: {DATASET_CACHE_DIR}) ...")
-    ds = load_dataset(HF_DATASET_NAME, cache_dir=str(DATASET_CACHE_DIR))
+    where = cache_dir or "Hugging Face default cache (project path too long on Windows)"
+    print(f"Loading dataset '{HF_DATASET_NAME}' (cache: {where}) ...")
+    ds = load_dataset(HF_DATASET_NAME, cache_dir=str(cache_dir) if cache_dir else None)
 
     train_df = ds["train"].to_pandas()
     test_df = ds["test"].to_pandas()

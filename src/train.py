@@ -23,13 +23,16 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
 from sklearn.utils import check_random_state
 
-from src.baseline import fit_baseline
+from src.baseline import fit_baseline, majority_class
 from src.config import (
+    ALL_MODELS_PATH,
     CV_FOLDS,
     LABELS,
     METRICS_CSV,
+    N_JOBS,
     METRICS_JSON,
     RANDOM_SEED,
     SELECTED_MODEL_PATH,
@@ -43,6 +46,8 @@ from src.evaluate import (
     plot_confusion_matrix,
     print_classification_report,
     save_metrics_table,
+    save_per_class_metrics,
+    write_error_analysis,
 )
 from src.features import (
     TfidfPairFeatures,
@@ -54,10 +59,30 @@ from src.features import (
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
+MAJORITY_NAME = "Always No Fit (reference)"
+
 
 def _set_seeds(seed: int = RANDOM_SEED) -> None:
     np.random.seed(seed)
     check_random_state(seed)
+
+
+def params_on_grid_edge(best_params: dict, param_grid: dict) -> list[str]:
+    """Numeric parameters whose chosen value is the smallest or largest tried."""
+    edges = []
+    for key, value in best_params.items():
+        numeric = [v for v in param_grid.get(key, []) if isinstance(v, (int, float))]
+        if len(numeric) > 1 and isinstance(value, (int, float)) and value in (min(numeric), max(numeric)):
+            edges.append(f"{key}={value}")
+    return edges
+
+
+def _report_search(search: GridSearchCV, param_grid: dict) -> None:
+    print(f"  Best params: {search.best_params_}")
+    print(f"  Best CV macro F1: {search.best_score_:.4f}")
+    edges = params_on_grid_edge(search.best_params_, param_grid)
+    if edges:
+        print(f"  NOTE: on the edge of the search grid: {', '.join(edges)}")
 
 
 def _cv(train_jds: list[str], y_train: np.ndarray) -> list:
@@ -94,20 +119,20 @@ def train_model_a(
             ),
         ]
     )
+    param_grid = {"clf__C": [0.01, 0.03, 0.1, 0.3, 1.0, 3.0]}
     search = GridSearchCV(
         pipeline,
-        {"clf__C": [0.1, 1.0, 3.0]},
+        param_grid,
         scoring="f1_macro",
         cv=folds,
-        n_jobs=-1,
+        n_jobs=N_JOBS,
         verbose=1,
         refit=True,
         error_score="raise",
     )
     print("  Running GridSearchCV ...")
     search.fit(pairs_frame(train_resumes, train_jds), y_train)
-    print(f"  Best params: {search.best_params_}")
-    print(f"  Best CV macro F1: {search.best_score_:.4f}")
+    _report_search(search, param_grid)
 
     return {
         "name": "Model A (TF-IDF + LR)",
@@ -142,24 +167,29 @@ def train_model_b(
     print(f"  Feature shape: {X_train.shape}")
 
     if variant == "B1":
-        base = LogisticRegression(
-            class_weight="balanced",
-            random_state=RANDOM_SEED,
-            max_iter=2000,
-        )
-        param_grid = {"C": [0.1, 1.0, 3.0], "solver": ["lbfgs", "saga"]}
+        # Scaling puts the embedding, difference and product blocks on one scale,
+        # so a single regularization strength suits all of them.
+        base = Pipeline([
+            ("scale", StandardScaler()),
+            ("clf", LogisticRegression(
+                class_weight="balanced",
+                random_state=RANDOM_SEED,
+                max_iter=3000,
+            )),
+        ])
+        param_grid = {"clf__C": [1e-5, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 0.01, 0.03]}
         name = "Model B1 (Emb + LR)"
     else:
-        # The RF grid is deliberately constrained to shallow trees / large leaves.
         base = RandomForestClassifier(
             class_weight="balanced",
             random_state=RANDOM_SEED,
-            n_jobs=-1,
+            n_jobs=1,  # the grid search already runs folds in parallel
         )
         param_grid = {
-            "n_estimators": [100, 200],
-            "max_depth": [5, 8, 12],
-            "min_samples_leaf": [5, 10],
+            "n_estimators": [300],
+            "max_depth": [3, 5, 8],
+            "min_samples_leaf": [10, 30, 100],
+            "max_features": ["sqrt", 0.1],
         }
         name = "Model B2 (Emb + RF)"
 
@@ -168,15 +198,14 @@ def train_model_b(
         param_grid,
         scoring="f1_macro",
         cv=folds,
-        n_jobs=-1,
+        n_jobs=N_JOBS,
         verbose=1,
         refit=True,
         error_score="raise",
     )
     print("  Running GridSearchCV ...")
     search.fit(X_train, y_train)
-    print(f"  Best params: {search.best_params_}")
-    print(f"  Best CV macro F1: {search.best_score_:.4f}")
+    _report_search(search, param_grid)
 
     return {
         "name": name,
@@ -256,6 +285,15 @@ def main() -> None:
     print_classification_report(y_test, bl_pred, "Baseline")
     plot_confusion_matrix(y_test, bl_pred, "Baseline")
 
+    # Reference only: always predict the most frequent TRAIN label. It shows how
+    # much accuracy is available without learning anything; it is not a contender.
+    majority_pred = np.full(len(y_test), majority_class(y_train), dtype=int)
+    metrics_by_model[MAJORITY_NAME] = {
+        **compute_metrics(y_test, majority_pred),
+        "cv_macro_f1": None,
+    }
+    test_predictions[MAJORITY_NAME] = majority_pred
+
     # ML models
     for m in ml_models:
         y_pred = m["estimator"].predict(X_test[m["model_type"]])
@@ -295,11 +333,27 @@ def main() -> None:
         test_predictions[selected["name"]],
         test_probabilities[selected["name"]],
     )
+    write_error_analysis(
+        test_resumes,
+        test_jds,
+        y_test,
+        test_predictions[selected["name"]],
+        test_probabilities[selected["name"]],
+        selected["name"],
+    )
 
     # ----- Save metrics -----
     save_metrics_table(metrics_by_model, METRICS_CSV, METRICS_JSON)
+    save_per_class_metrics(y_test, test_predictions)
 
     # ----- Persist selected model + preprocessing -----
+    # The explanation needs a TF-IDF vectorizer fitted on TRAIN. When Model A is
+    # selected, reuse the one inside its pipeline instead of storing a second copy.
+    if selected["model_type"] == "tfidf":
+        vectorizer = selected["estimator"].named_steps["features"].vectorizer_
+    else:
+        vectorizer = fit_tfidf_vectorizer(train_resumes, train_jds, verbose=True)
+
     # Bundle everything needed for prediction / explanation.
     bundle = {
         "model_name": selected["name"],
@@ -310,13 +364,28 @@ def main() -> None:
         "label_encoder": label_encoder,
         "labels": LABELS,
         # Used by explain.py whichever model is selected.
-        "vectorizer": fit_tfidf_vectorizer(train_resumes, train_jds, verbose=True),
+        "vectorizer": vectorizer,
         "passed": passed,
         "baseline_test_macro_f1": baseline_test_f1,
         "selected_test_macro_f1": selected_test_f1,
     }
     joblib.dump(bundle, SELECTED_MODEL_PATH)
     print(f"\n  Selected model bundle saved -> {SELECTED_MODEL_PATH}")
+
+    # Every ML model, so the swap test can check the embedding models too
+    # (Model A's vocabulary contains almost no names, so it barely sees a swap).
+    joblib.dump(
+        {
+            m["name"]: {
+                "model_type": m["model_type"],
+                "estimator": m["estimator"],
+                "best_params": m["best_params"],
+            }
+            for m in ml_models
+        },
+        ALL_MODELS_PATH,
+    )
+    print(f"  All trained models saved -> {ALL_MODELS_PATH}")
 
     artefacts = {
         "selected_model_name": selected["name"],
